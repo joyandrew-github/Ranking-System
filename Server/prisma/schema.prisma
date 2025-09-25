@@ -1,0 +1,471 @@
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+  output   = "../generated/prisma"
+}
+
+enum Role {
+  ADMIN
+  USER
+}
+
+enum InstitutionType {
+  ENGINEERING
+  ARTS_SCIENCE
+}
+
+enum InstituteOwnership {
+  GOVERNMENT
+  PRIVATE_AIDED
+  PRIVATE_UNAIDED
+  OTHERS
+}
+
+enum InstituteCategory {
+  CENTRAL_UNIVERSITY
+  STATE_UNIVERSITY
+  DEEMED_TO_BE_UNIVERSITY
+}
+
+enum SubmissionStatus {
+  DRAFT
+  SUBMITTED
+  PAID
+  REVIEWED
+  RANKED
+}
+
+model User {
+  id                String           @id @default(uuid()) @db.Uuid
+  username          String           @unique
+  email             String           @unique
+  password          String
+  role              Role             @default(USER)
+  institutionType   InstitutionType? // Type of institution the user represents
+  isVerified        Boolean          @default(false) // Email verification status
+  otp               String?          // OTP for verification
+  otpExpiry         DateTime?        // OTP expiration time
+  createdAt         DateTime         @default(now())
+  updatedAt         DateTime         @updatedAt
+  institute         Institute?       @relation("UserInstitute")
+  YearConfiguration YearConfiguration[] // Configurations created by admin users
+}
+
+model YearConfiguration {
+  id            String   @id @default(uuid()) @db.Uuid
+  currentYear   Int      @unique // e.g., 2025 for the ranking year
+  p             String   // e.g., "25-26" for current academic year
+  pMinus1       String   // e.g., "24-25" for previous academic year
+  pMinus2       String   // e.g., "23-24" for two years prior
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  createdBy     String   @db.Uuid // Admin user ID
+  createdByUser User     @relation(fields: [createdBy], references: [id])
+  @@unique([currentYear, createdBy]) // Ensure unique year configuration per admin
+}
+
+model Institute {
+  id                      String                @id @default(uuid()) @db.Uuid
+  userId                  String                @unique @db.Uuid
+  name                    String                // Name of the institute
+  yearEstablished         Int                   // Year the institute was established
+  address                 String                // Physical address
+  pinCode                 String                // Postal code
+  state                   String                // State where institute is located
+  website                 String                // Institute's official website URL
+  headName                String                // Name of the institute head
+  ownership               InstituteOwnership    // Ownership type
+  category                InstituteCategory     // Category of the institute
+  affiliatedUniversity    String?               // Affiliated university, if applicable
+  aicteApproval           String?               // AICTE approval details (e.g., "No: XYZ, Date: YYYY-MM-DD")
+  nbaAccredited           DateTime?             // Latest NBA accreditation validity date
+  naacScore               Float?                // NAAC score
+  naacValidity            DateTime?             // NAAC accreditation validity date
+  otherAccreditations     String?               // Other accreditations, if any
+  applicantName           String                // Name of the applicant
+  applicantDesignation    String                // Designation of the applicant
+  applicantContact        String                // Contact number of the applicant
+  applicantEmail          String                // Email of the applicant
+  field                   InstitutionType       // Type of institution (aligns with User.institutionType)
+  averageTeachingExperience Float?              // Average teaching experience of permanent faculty (years)
+  noOfCreditsEarned       Int?                  // Number of credits earned by students after course completion
+  noOfContactHours        Int?                  // Number of contact hours allocated to credits
+  noOfFacultyBelowThreshold Int?                // Number of faculty below threshold in student feedback (last academic year)
+  implementingNEP         Boolean               @default(false) // National Education Policy 2020 implementation
+  implementingMEME        Boolean               @default(false) // Multiple Entry Multiple Exit implementation
+  interCollegeCompetitions Int?                 // Number of inter-college techno-cultural competitions (last academic year)
+  intraCollegeCompetitions Int?                 // Number of intra-college competitions
+  noOfClubs               Int?                  // Number of student clubs
+  mentorMenteeSystem      String?               // Mentor-mentee system details (e.g., "Yes, Ratio: 1:20")
+  studentCounsellor       Boolean               @default(false) // Availability of student counsellor
+  noOfProgramsConducted   Int?                  // Number of student development programs conducted (e.g., Yoga, EI, Stress, Ethics)
+  foreignLanguageTraining Boolean               @default(false) // Availability of foreign language training
+  foreignLanguageLink     String?               // Link to foreign language training details (e.g., Google Drive)
+  campusArea              Float?                // Campus area in square feet
+  totalBuiltUpArea        Float?                // Total built-up area in square feet
+  noClassrooms            Int?                  // Number of classrooms
+  noLaboratories          Int?                  // Number of laboratories
+  noFacultyCabins         Int?                  // Number of faculty cabins
+  noConferenceHalls       Int?                  // Number of conference halls
+  noAuditoriums           Int?                  // Number of auditoriums
+  studentComputerRatio    Float?                // Student to computer ratio
+  stpPlant                String?               // Sewage Treatment Plant details (e.g., "Yes, 1000 L/day")
+  moUWasteDisposal        Boolean               @default(false) // MoU for waste disposal
+  hasNSS                  Boolean               @default(false) // National Service Scheme availability
+  hasNCC                  Boolean               @default(false) // National Cadet Corps availability
+  cellsCommittees         String?               // List of cells/committees (e.g., "Anti-ragging, Grievance")
+  hasATM                  Boolean               @default(false) // Availability of ATM
+  hasWifi                 String?               // WiFi specification (e.g., "100 Mbps")
+  hasIQAC                 DateTime?             // Internal Quality Assurance Cell establishment date
+  centralLibraryArea      Float?                // Central library area in square feet
+  noVolumes               Int?                  // Number of books in library
+  noBooksAddedLast3       Int?                  // Number of books added in last 3 years
+  noPrintedJournals       Int?                  // Number of printed journals (national & international)
+  noOnlineJournals        Int?                  // Number of online journals
+  avgFacultyVisitsPerMonth Int?                 // Average faculty visits to library per month
+  avgStudentVisitsPerMonth Int?                 // Average student visits to library per month
+  digitalLibrary          Boolean               @default(false) // Availability of digital library
+  solarPower              Boolean               @default(false) // Availability of solar power
+  sustainableDevelopment  Boolean               @default(false) // Sustainable development initiatives
+  createdAt               DateTime              @default(now())
+  updatedAt               DateTime              @updatedAt
+  user                    User                  @relation("UserInstitute", fields: [userId], references: [id])
+  submissions             Submission[]
+  genderInfos             GenderInformation[]
+  diversityInfos          DiversityInformation[]
+  examScores              ExamScore[]
+  admissions              Admission[]
+  facultyDetails          FacultyDetail[]
+  phdInfos                PhDInformation[]
+  placements              Placement[]
+  studentCounts           StudentCount[]
+  placementSalaries       PlacementSalary[]
+  studentContacts         StudentContact[]
+  activeMoUs              ActiveMoU[]
+  moUForeignUniversities  MoUForeignUniversity[]
+  departmentLibraries     DepartmentLibrary[]
+  hostels                 Hostel[]
+  facultyQuarters         FacultyQuarters?
+  guestRooms              GuestRooms?
+  medicalFacilities       MedicalFacilities?
+  sportsFacilities        SportsFacility[]
+  journalPublications     JournalPublication[]
+  conferenceBooks         ConferenceBook[]
+  patents                 Patent[]
+  researchProjects        ResearchProject[]
+  researchGrants          ResearchGrant[]
+  consultancies           Consultancy[]
+  seedMoneys              SeedMoney[]
+  incubationCentres       IncubationCentre[]
+  rankings                Ranking[]
+  financeInfos            FinanceInformation[]
+}
+
+model Submission {
+  id                  String           @id @default(uuid()) @db.Uuid
+  instituteId         String           @db.Uuid
+  submissionYear      Int              // e.g., 2025 for the ranking year
+  status              SubmissionStatus @default(DRAFT)
+  sectionBDriveLink   String?          // Drive link for Section B verification
+  sectionCDriveLink   String?          // Drive link for Section C verification
+  sectionDDriveLink   String?          // Drive link for Section D verification
+  sectionEDriveLink   String?          // Drive link for Section E verification
+  createdAt           DateTime         @default(now())
+  updatedAt           DateTime         @updatedAt
+  submittedAt         DateTime?        // Date of final submission
+  paidAt              DateTime?        // Date of payment completion
+  institute           Institute        @relation(fields: [instituteId], references: [id])
+  payment             Payment?
+  @@unique([instituteId, submissionYear]) // Ensure one submission per institute per year
+}
+
+model Payment {
+  id                String   @id @default(uuid()) @db.Uuid
+  submissionId      String   @unique @db.Uuid
+  razorpayOrderId   String?  // Razorpay order ID
+  razorpayPaymentId String?  // Razorpay payment ID
+  amount            Float    // Payment amount
+  status            String   // e.g., "pending", "success", "failed"
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+  submission        Submission @relation(fields: [submissionId], references: [id])
+}
+
+model GenderInformation {
+  id           String   @id @default(uuid()) @db.Uuid
+  instituteId  String   @db.Uuid
+  year         String   // e.g., "25-26", validated against YearConfiguration
+  male         Int      // Number of male students
+  female       Int      // Number of female students
+  transgender  Int?     // Number of transgender students
+  total        Int      // Computed: male + female + transgender
+  institute    Institute @relation(fields: [instituteId], references: [id])
+}
+
+model DiversityInformation {
+  id           String   @id @default(uuid()) @db.Uuid
+  instituteId  String   @db.Uuid
+  year         String   // e.g., "25-26", validated against YearConfiguration
+  interstate   Int      // Number of interstate students
+  intrastate   Int      // Number of intrastate students
+  overseas     Int      // Number of overseas students
+  total        Int      // Should match GenderInformation total
+  institute    Institute @relation(fields: [instituteId], references: [id])
+}
+
+model ExamScore {
+  id             String   @id @default(uuid()) @db.Uuid
+  instituteId    String   @db.Uuid
+  departmentName String   // e.g., "Computer Science"
+  examName       String   // e.g., "JEE/State level"
+  highestRank    Int      // Highest rank in entrance exam
+  lowestRank     Int      // Lowest rank in entrance exam
+  year           String?  // For latest academic year, validated if present
+  institute      Institute @relation(fields: [instituteId], references: [id])
+}
+
+model FinanceInformation {
+  id                     String   @id @default(uuid()) @db.Uuid
+  instituteId            String   @db.Uuid
+  year                   String   // e.g., "25-26", validated against YearConfiguration
+  avgTuitionFees         Float    // Average tuition fees
+  otherFees              Float    // Other fees
+  hostelFees             Float    // Hostel fees
+  totalExpensesSalary    Float    // Total salary expenses
+  totalExpensesLabs      Float    // Total lab expenses
+  perStudentExpenditure  Float    // Per student expenditure
+  institute              Institute @relation(fields: [instituteId], references: [id])
+}
+
+model Admission {
+  id             String   @id @default(uuid()) @db.Uuid
+  instituteId    String   @db.Uuid
+  departmentName String   // e.g., "Computer Science"
+  year           String   // e.g., "25-26", validated against YearConfiguration
+  intake         Int      // Approved intake
+  filled         Int      // Actual filled seats
+  percentage     Float    // Computed: filled/intake * 100
+  institute      Institute @relation(fields: [instituteId], references: [id])
+}
+
+model FacultyDetail {
+  id                  String   @id @default(uuid()) @db.Uuid
+  instituteId         String   @db.Uuid
+  departmentName      String   // e.g., "Computer Science"
+  intakeDetails       String?  // Details of intake
+  year                String   // e.g., "25-26", validated against YearConfiguration
+  professors          Int      // Number of professors
+  associateProfessors Int      // Number of associate professors
+  assistantProfessors Int      // Number of assistant professors
+  institute           Institute @relation(fields: [instituteId], references: [id])
+}
+
+model PhDInformation {
+  id             String   @id @default(uuid()) @db.Uuid
+  instituteId    String   @db.Uuid
+  year           String   // e.g., "25-26", validated against YearConfiguration
+  totalFaculties Int      // Total number of faculties
+  phdHolders     Int      // Number of Ph.D. holders
+  percentage     Float    // Computed: phdHolders/totalFaculties * 100
+  institute      Institute @relation(fields: [instituteId], references: [id])
+}
+
+model Placement {
+  id              String   @id @default(uuid()) @db.Uuid
+  instituteId     String   @db.Uuid
+  departmentName  String   // e.g., "Computer Science"
+  year            String   // e.g., "25-26", validated against YearConfiguration
+  placements      Int      // Number of students placed
+  higherEducation Int      // Number pursuing higher education
+  entrepreneurship Int     // Number pursuing entrepreneurship
+  total           Int      // Computed: placements + higherEducation + entrepreneurship
+  institute       Institute @relation(fields: [instituteId], references: [id])
+}
+
+model StudentCount {
+  id             String   @id @default(uuid()) @db.Uuid
+  instituteId    String   @db.Uuid
+  departmentName String   // e.g., "Computer Science"
+  year           String   // e.g., "25-26", validated against YearConfiguration
+  totalStudents  Int      // Total number of students (intake + lateral entry)
+  institute      Institute @relation(fields: [instituteId], references: [id])
+}
+
+model PlacementSalary {
+  id           String   @id @default(uuid()) @db.Uuid
+  instituteId  String   @db.Uuid
+  year         String   // e.g., "25-26", validated against YearConfiguration
+  highest      Float    // Highest salary
+  lowest       Float    // Lowest salary
+  median       Float    // Median salary
+  mean         Float    // Mean salary
+  institute    Institute @relation(fields: [instituteId], references: [id])
+}
+
+model StudentContact {
+  id             String   @id @default(uuid()) @db.Uuid
+  instituteId    String   @db.Uuid
+  nameAndDept    String   // Name and department of student
+  email          String   // Student email
+  institute      Institute @relation(fields: [instituteId], references: [id])
+}
+
+model ActiveMoU {
+  id           String   @id @default(uuid()) @db.Uuid
+  instituteId  String   @db.Uuid
+  year         String   // e.g., "25-26", validated against YearConfiguration
+  count        Int      // Number of active MoUs
+  institute    Institute @relation(fields: [instituteId], references: [id])
+}
+
+model MoUForeignUniversity {
+  id             String    @id @default(uuid()) @db.Uuid
+  instituteId    String    @db.Uuid
+  universityName String    // Name of the foreign university
+  country        String    // Country of the university
+  validUpto      DateTime? // Validity date of the MoU
+  institute      Institute @relation(fields: [instituteId], references: [id])
+}
+
+model DepartmentLibrary {
+  id             String   @id @default(uuid()) @db.Uuid
+  instituteId    String   @db.Uuid
+  departmentName String   // e.g., "Computer Science"
+  noVolumes      Int      // Number of volumes in department library
+  institute      Institute @relation(fields: [instituteId], references: [id])
+}
+
+model Hostel {
+  id           String   @id @default(uuid()) @db.Uuid
+  instituteId  String   @db.Uuid
+  type         String   // e.g., "Boys", "Girls", "Total"
+  noRooms      Int      // Number of rooms
+  capacity     Int      // Total capacity
+  occupied     Int      // Number of occupied rooms
+  institute    Institute @relation(fields: [instituteId], references: [id])
+}
+
+model FacultyQuarters {
+  id           String   @id @default(uuid()) @db.Uuid
+  instituteId  String   @unique @db.Uuid
+  noQuarters   Int      // Number of quarters
+  occupied     Int      // Number of occupied quarters
+  institute    Institute @relation(fields: [instituteId], references: [id])
+}
+
+model GuestRooms {
+  id             String   @id @default(uuid()) @db.Uuid
+  instituteId    String   @unique @db.Uuid
+  guestRooms     Int      // Number of guest rooms
+  commonBoys     Int      // Common rooms for boys
+  commonGirls    Int      // Common rooms for girls
+  institute      Institute @relation(fields: [instituteId], references: [id])
+}
+
+model MedicalFacilities {
+  id                    String   @id @default(uuid()) @db.Uuid
+  instituteId           String   @unique @db.Uuid
+  registeredPractitioner Boolean  // Availability of registered practitioner
+  nursingAssistant      Boolean  // Availability of nursing assistant
+  emergencyMedicines    Boolean  // Availability of emergency medicines
+  institute             Institute @relation(fields: [instituteId], references: [id])
+}
+
+model SportsFacility {
+  id           String   @id @default(uuid()) @db.Uuid
+  instituteId  String   @db.Uuid
+  particular   String   // e.g., "Cricket Ground"
+  area         Float?   // Area in square feet
+  institute    Institute @relation(fields: [instituteId], references: [id])
+}
+
+model JournalPublication {
+  id           String   @id @default(uuid()) @db.Uuid
+  instituteId  String   @db.Uuid
+  year         String   // e.g., "25-26", validated against YearConfiguration
+  sci          Int      // Number of SCI publications
+  scieWos      Int      // Number of SCIE/WoS publications
+  scopus       Int      // Number of Scopus publications
+  institute    Institute @relation(fields: [instituteId], references: [id])
+}
+
+model ConferenceBook {
+  id           String   @id @default(uuid()) @db.Uuid
+  instituteId  String   @db.Uuid
+  year         String   // e.g., "25-26", validated against YearConfiguration
+  scopus       Int      // Number of Scopus-indexed conference books
+  institute    Institute @relation(fields: [instituteId], references: [id])
+}
+
+model Patent {
+  id             String   @id @default(uuid()) @db.Uuid
+  instituteId    String   @db.Uuid
+  year           String   // e.g., "25-26", validated against YearConfiguration
+  published      Int      // Number of patents published
+  granted        Int      // Number of patents granted
+  percentage     Float    // Computed: granted/published * 100 if applicable
+  commercialized Int      // Number of patents commercialized
+  institute      Institute @relation(fields: [instituteId], references: [id])
+}
+
+model ResearchProject {
+  id           String   @id @default(uuid()) @db.Uuid
+  instituteId  String   @db.Uuid
+  particular   String   // Name or description of the project
+  year         String   // e.g., "25-26", validated against YearConfiguration
+  amount       Float    // Project funding amount
+  institute    Institute @relation(fields: [instituteId], references: [id])
+}
+
+model ResearchGrant {
+  id           String   @id @default(uuid()) @db.Uuid
+  instituteId  String   @db.Uuid
+  particular   String   // e.g., "FDP/STTP"
+  year         String   // e.g., "25-26", validated against YearConfiguration
+  amount       Float    // Grant amount
+  institute    Institute @relation(fields: [instituteId], references: [id])
+}
+
+model Consultancy {
+  id           String   @id @default(uuid()) @db.Uuid
+  instituteId  String   @db.Uuid
+  particular   String   // Description of consultancy
+  year         String   // e.g., "25-26", validated against YearConfiguration
+  amount       Float    // Consultancy amount
+  institute    Institute @relation(fields: [instituteId], references: [id])
+}
+
+model SeedMoney {
+  id           String   @id @default(uuid()) @db.Uuid
+  instituteId  String   @db.Uuid
+  particular   String   // Description of seed money allocation
+  year         String   // e.g., "25-26", validated against YearConfiguration
+  amount       Float    // Seed money amount
+  institute    Institute @relation(fields: [instituteId], references: [id])
+}
+
+model IncubationCentre {
+  id           String   @id @default(uuid()) @db.Uuid
+  instituteId  String   @db.Uuid
+  year         String   // e.g., "25-26", validated against YearConfiguration
+  count        Int      // Number of incubation centres
+  institute    Institute @relation(fields: [instituteId], references: [id])
+}
+
+model Ranking {
+  id           String   @id @default(uuid()) @db.Uuid
+  instituteId  String   @db.Uuid
+  year         Int      // Ranking year, e.g., 2025
+  rank         Int      // Assigned rank by admin
+  institute    Institute @relation(fields: [instituteId], references: [id])
+}
+
+model Config {
+  id      String   @id @default(uuid()) @db.Uuid
+  key     String   @unique // e.g., "submission_start_2025", "submission_end_2025"
+  value   String   // e.g., Date string for submission periods
+}
